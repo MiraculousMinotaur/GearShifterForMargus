@@ -71,7 +71,7 @@ compile: build
 upload: build
 ifdef ARDUINO_CLI
 	@echo "==> Uploading to $(PORT) using arduino-cli..."
-	$(ARDUINO_CLI) upload -p $(PORT) --fqBN $(FQBN) --input-dir $(BUILD_DIR) $(SKETCH_DIR)
+	$(ARDUINO_CLI) upload -p $(PORT) --fqbn $(FQBN) --input-dir $(BUILD_DIR) $(SKETCH_DIR)
 else ifdef PIO
 	@echo "==> Uploading to $(PORT) using PlatformIO..."
 	$(PIO) run -t upload --upload-port $(PORT)
