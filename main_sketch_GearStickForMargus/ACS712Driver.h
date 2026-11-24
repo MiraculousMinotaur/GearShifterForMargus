@@ -24,6 +24,7 @@ bool ACS712_isEnabled();
 // Pass -1 for any parameter to keep it unchanged
 void ACS712_setGains_q8(int16_t kp_q8, int16_t ki_q8, int16_t kd_q8);
 void ACS712_calibrateZero();
+bool ACS712_isCalibrated();
 
 // Debug report: populate telemetry struct
 #if DEBUG

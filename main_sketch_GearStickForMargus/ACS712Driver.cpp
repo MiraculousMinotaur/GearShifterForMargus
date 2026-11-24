@@ -33,6 +33,7 @@ static int32_t integrator_q = 0;
 static int16_t lastError_i = 0;
 static uint16_t targetADC = 0;  // target raw ADC value
 static bool enabled = false;
+static bool calibrated = false;
 
 // Runtime state for status
 static uint16_t lastADC = 0;
@@ -224,6 +225,13 @@ void ACS712_setGains_q8(int16_t kp_q8, int16_t ki_q8, int16_t kd_q8)
 void ACS712_calibrateZero()
 {
   zeroADC = lastADC;
+  targetADC = zeroADC; // Align target with new zero so PID starts with zero error
+  calibrated = true;
+}
+
+bool ACS712_isCalibrated()
+{
+  return calibrated;
 }
 
 // ===== Debug Report Function =====
