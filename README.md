@@ -96,13 +96,13 @@ git submodule update --init --recursive
 
 ### 2. Build on Any Platform
 
-All compiler configurations and library include paths are pre-configured in the repository. You can build on Linux, macOS, or Windows using any of the following workflows:
+All compiler configurations and library include paths are pre-configured in [`main_sketch_GearStickForMargus/sketch.yaml`](main_sketch_GearStickForMargus/sketch.yaml). You can build on Linux, macOS, or Windows using any of the following workflows:
 
 #### Option A: Using `make` (Linux / macOS Recommended)
-The repository includes a root [`Makefile`](Makefile) that automatically verifies submodules and invokes the available compiler:
+The repository includes a root [`Makefile`](Makefile) that automatically verifies submodules and invokes `arduino-cli`:
 
 ```bash
-# 1. (First-time setup if using arduino-cli) Install AVR board core:
+# 1. (First-time setup) Install AVR board core:
 make setup
 
 # 2. Compile:
@@ -129,39 +129,10 @@ arduino-cli compile main_sketch_GearStickForMargus
 arduino-cli upload -p /dev/ttyACM0 --fqbn arduino:avr:leonardo main_sketch_GearStickForMargus
 ```
 
-#### Option C: Using PlatformIO
-The repository includes [`platformio.ini`](platformio.ini) with deep library dependency scanning (`lib_ldf_mode = deep+`):
-
-```bash
-# Compile
-pio run
-
-# Upload
-pio run -t upload --upload-port /dev/ttyACM0
-```
-
-#### Option D: Using Standalone Build Scripts
-Automated scripts handle submodule checks and toolchain detection:
-- **Linux / macOS (Bash):**
-  ```bash
-  chmod +x scripts/build.sh
-  ./scripts/build.sh
-  ```
-- **Windows (PowerShell):**
-  ```powershell
-  .\scripts\build.ps1
-  ```
-
-#### Option E: Using Arduino IDE
-- **Arduino IDE 2.x:**
-  1. Open `main_sketch_GearStickForMargus/main_sketch_GearStickForMargus.ino`. The IDE automatically recognizes `sketch.yaml` with the board profile and `lib/` submodules.
-  2. Select your device port under **Tools > Port**.
-  3. Click **Upload** (`Ctrl + U`).
-- **Classic Arduino IDE 1.8.x (Sketchbook Linking):**
-  If using classic Arduino IDE 1.x without `sketch.yaml` support, link the local submodules into your Arduino sketchbook:
-  - **Linux / macOS:** `./scripts/link_libraries.sh`
-  - **Windows:** `.\scripts\link_libraries.ps1`
-  Then open the sketch and click **Upload**.
+#### Option C: Using Arduino IDE 2.x
+1. Open `main_sketch_GearStickForMargus/main_sketch_GearStickForMargus.ino`. The IDE automatically recognizes `sketch.yaml` with the board profile and `lib/` submodules.
+2. Select your device port under **Tools > Port**.
+3. Click **Upload** (`Ctrl + U`).
 
 ---
 
@@ -170,7 +141,7 @@ Automated scripts handle submodule checks and toolchain detection:
 All modular subsystems and feature flags are centralized in [`main_sketch_GearStickForMargus/Config.h`](main_sketch_GearStickForMargus/Config.h):
 
 ```c
-#define FIRMWARE_VERSION "1.0.0"
+#define FIRMWARE_VERSION "1.1.0"
 
 // Subsystem enable flags
 #define DEBUG 0    // Set to 1 to enable serial CSV telemetry (500ms broadcast)
@@ -196,6 +167,11 @@ For comprehensive technical explanations and walkthroughs, refer to the document
 ---
 
 ## Release Notes
+
+### Version 1.1.0
+- **Linux Force Feedback Support:** Replaced the vendored `ArduinoJoystickWithFFBLibrary` copy with a git submodule tracking `add/linux` (`v1.1.0`), adding USB HID PID `StartDelay` support for the Linux kernel `hid-pidff` driver alongside Windows DirectInput.
+- **Cross-Platform Build Setup:** Added `main_sketch_GearStickForMargus/sketch.yaml` and a root `Makefile` for `arduino-cli` builds across Linux, macOS, and Windows.
+- **Motor & Current Sensor Startup Fixes:** Disabled the H-bridge during `Motor_init()` PWM setup, added multi-sample ACS712 zero-calibration at startup (`ACS712_begin()` / `ACS712_isCalibrated()`), and fixed the ATmega32U4 `analogPinToChannel` pin offset.
 
 ### Version 1.0.0
 - **Removed Serial Debug Command Input:** Stripped out legacy serial input parser (`processCommand`) and input buffers that caused communication delays and overloaded the Leonardo's single CPU core.

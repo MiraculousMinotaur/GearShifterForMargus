@@ -1,12 +1,12 @@
 # Euro Truck Simulator 2 (ETS2) & ATS Setup Guide
 
-This guide covers the configuration of the **GearShifterForMargus** controller for **Euro Truck Simulator 2 (ETS2)** and **American Truck Simulator (ATS)**, including H-shifter transmission layouts (Range & Splitter), pedal axes, and Windows Force Feedback tuning.
+This guide covers the configuration of the **GearShifterForMargus** controller for **Euro Truck Simulator 2 (ETS2)** and **American Truck Simulator (ATS)**, including H-shifter transmission layouts (Range & Splitter), pedal axes, and Force Feedback tuning.
 
 ---
 
-> [!IMPORTANT]
-> **Force Feedback Operating System Notice:**
-> Force feedback (road rumble, steering resistance, engine vibration, centering spring) currently works **only under Windows**. On Linux and macOS, the steering inputs, pedal axes, and gear shifter buttons will function normally, but FFB physics will not be output to the motor.
+> [!NOTE]
+> **Force Feedback Operating System Support:**
+> Force feedback (road rumble, steering resistance, engine vibration, centering spring) works on both **Windows** (DirectInput) and **Linux** (kernel `hid-pidff` driver). On macOS, steering inputs, pedal axes, and gear shifter buttons function normally, while FFB physics are not supported natively.
 
 ---
 
@@ -104,9 +104,9 @@ Directly below the toggle bindings in ETS2:
 
 ---
 
-## 3. Force Feedback Configuration (Windows Only)
+## 3. Force Feedback Configuration
 
-Under Windows, ETS2 provides rich physics-based force feedback. Recommended in-game sliders under **Options > Controls > Force Feedback**:
+On Windows and Linux, ETS2 provides physics-based force feedback. Recommended in-game sliders under **Options > Controls > Force Feedback**:
 
 - **Force Feedback:** Checked (Enabled).
 - **Overall Gain:** `70% – 85%` (Keep slightly below 100% to avoid clipping during high-speed cornering).

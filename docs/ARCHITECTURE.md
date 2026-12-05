@@ -141,13 +141,12 @@ When `#define DEBUG 1` is enabled in `Config.h`:
 
 ---
 
-## 7. DirectInput FFB & Windows Compatibility
+## 7. USB HID PID & Cross-Platform FFB Compatibility
 
-The firmware implements the USB HID Physical Interface Device (PID) report descriptor through `ArduinoJoystickWithFFBLibrary`. 
+The firmware implements the USB HID Physical Interface Device (PID) report descriptor through `ArduinoJoystickWithFFBLibrary` (`v1.1.0`, `add/linux` branch).
 
-> [!WARNING]
-> **Windows-Only FFB Restriction:**
-> - DirectInput games on Windows communicate with USB HID devices via standard DirectInput FFB PID packets (`SET_EFFECT`, `SET_CONDITION`, `SET_PERIODIC`, `SET_CONSTANT_FORCE`, etc.).
-> - Standard Linux (`joydev` / `evdev`) and macOS USB HID drivers do not expose full DirectX DirectInput FFB PID bindings without custom kernel drivers or specialized translation daemons.
-> - Consequently, steering inputs, pedals, and shifter buttons work across all operating systems, but **dynamic force feedback effects are currently functional only under Windows**.
+> [!NOTE]
+> **Cross-Platform FFB Support:**
+> - DirectInput games on Windows and Linux (`hid-pidff` kernel driver via `evdev`) communicate with the controller using standard USB HID PID packets (`SET_EFFECT`, `SET_CONDITION`, `SET_PERIODIC`, `SET_CONSTANT_FORCE`, etc.).
+> - On macOS, steering inputs, pedals, and shifter buttons work normally, while dynamic force feedback effects are supported on Windows and Linux.
 

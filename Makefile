@@ -11,7 +11,6 @@ BAUD        ?= 115200
 
 # Detect available build tools in PATH
 ARDUINO_CLI := $(shell command -v arduino-cli 2>/dev/null)
-PIO         := $(shell command -v pio 2>/dev/null)
 
 .PHONY: all build compile upload monitor clean submodules setup help
 
@@ -51,41 +50,28 @@ build: submodules
 ifdef ARDUINO_CLI
 	@echo "==> Building with arduino-cli ($(FQBN))..."
 	$(ARDUINO_CLI) compile --build-path $(BUILD_DIR) $(SKETCH_DIR)
-else ifdef PIO
-	@echo "==> Building with PlatformIO..."
-	$(PIO) run
 else
-	@echo "Error: Neither 'arduino-cli' nor 'pio' (PlatformIO) was found in PATH."
+	@echo "Error: 'arduino-cli' was not found in PATH."
 	@echo ""
-	@echo "Install arduino-cli (recommended for Linux):"
+	@echo "Install arduino-cli:"
 	@echo "  curl -fsSL https://raw.githubusercontent.com/arduino/arduino-cli/master/install.sh | BINDIR=~/.local/bin sh"
 	@echo "  make setup"
-	@echo ""
-	@echo "Or install PlatformIO:"
-	@echo "  pip install platformio"
 	@exit 1
 endif
 
 compile: build
 
 upload: build
-ifdef ARDUINO_CLI
 	@echo "==> Uploading to $(PORT) using arduino-cli..."
 	$(ARDUINO_CLI) upload -p $(PORT) --fqbn $(FQBN) --input-dir $(BUILD_DIR) $(SKETCH_DIR)
-else ifdef PIO
-	@echo "==> Uploading to $(PORT) using PlatformIO..."
-	$(PIO) run -t upload --upload-port $(PORT)
-endif
 
 monitor:
 ifdef ARDUINO_CLI
 	$(ARDUINO_CLI) monitor -p $(PORT) -c baudrate=$(BAUD)
-else ifdef PIO
-	$(PIO) device monitor -b $(BAUD) -p $(PORT)
 else
-	@echo "Error: Neither arduino-cli nor pio found to monitor $(PORT)."
+	@echo "Error: 'arduino-cli' not found to monitor $(PORT)."
 	@exit 1
 endif
 
 clean:
-	rm -rf $(BUILD_DIR) .pio
+	rm -rf $(BUILD_DIR)
