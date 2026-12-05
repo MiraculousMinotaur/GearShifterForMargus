@@ -155,8 +155,9 @@ void Wheel_update(int32_t wheelValue)
   // ACS712 will convert this force to current target and regulate motor via PI controller
   ACS712_setTargetFromForce(targetForce);
   
-  // Auto-enable ACS712 when FFB is active (motor should move when receiving targets)
-  if (!ACS712_isEnabled())
+  // Auto-enable ACS712 when FFB is active, but only after zero-calibration is done.
+  // Before calibration the PID would drive the motor with a wrong zero baseline.
+  if (!ACS712_isEnabled() && ACS712_isCalibrated())
   {
     ACS712_enable(true);
   }
