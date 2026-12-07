@@ -71,11 +71,6 @@ void setup() {
   // Start the 1ms scheduler and debug manager
   Scheduler_start();
 
-#if FFB
-  delay(1000);
-  ACS712_calibrateZero();
-#endif
-
 }
 #define WATCHDOG_TIMER 20 //ms
 #define SLOW_SCHEDULER_TIMER 3 //ms //must be smaller then WATCHDOG_TIMER

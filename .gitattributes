@@ -1,0 +1,2 @@
+# Ensure Makefile always uses LF line endings
+Makefile text eol=lf

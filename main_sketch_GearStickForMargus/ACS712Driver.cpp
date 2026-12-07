@@ -33,10 +33,13 @@ static int32_t integrator_q = 0;
 static int16_t lastError_i = 0;
 static uint16_t targetADC = 0;  // target raw ADC value
 static bool enabled = false;
+static bool calibrated = false;
 
 // Runtime state for status
 static uint16_t lastADC = 0;
 static int16_t lastDuty = 0; // last PWM duty cycle sent to motor
+
+static int32_t filteredADC = 0; // Use 32-bit to prevent overflow during math
 
 void ACS712_begin()
 {
@@ -44,6 +47,22 @@ void ACS712_begin()
   pinMode(ACS712_PIN_SENSE, INPUT); // TODO: confirm pin doesn't conflict with GEARS/WHEEL (see Config.h)
   pinMode(ACS712_PIN_POWER, OUTPUT);
   digitalWrite(ACS712_PIN_POWER, HIGH); // power the ACS712 module
+  delay(100); // Allow sensor power rail to stabilize before calibration
+
+  // Take a clean multi-sample average using standard blocking ADC reads
+  // while the scheduler, PWM and interrupts are not yet active.
+  uint32_t sum = 0;
+  const uint8_t CAL_SAMPLES = 64;
+  for (uint8_t i = 0; i < CAL_SAMPLES; i++) {
+    sum += analogRead(ACS712_PIN_SENSE);
+    delayMicroseconds(200);
+  }
+  zeroADC = sum / CAL_SAMPLES;
+  lastADC = zeroADC;
+  filteredADC = (int32_t)zeroADC; // Seed filter directly with true zero
+  targetADC = zeroADC;
+  calibrated = true;
+
   // initialize timers/state
   // clear ISR accumulators
   noInterrupts();
@@ -52,11 +71,14 @@ void ACS712_begin()
   interrupts();
   integrator_q = 0;
   lastError_i = 0;
-  targetADC = zeroADC;  // default target is zero current (at zeroADC)
   enabled = false;
   // Configure and start free-running ADC on ACS712_PIN_SENSE
-  // Derive ADC channel from analog pin macro if available
-  setupADC(analogPinToChannel(ACS712_PIN_SENSE));
+  // On ATmega32U4 (Leonardo), analogPinToChannel expects (pin - 18) when passed A0-A11 (18-29)
+  uint8_t pin = ACS712_PIN_SENSE;
+#if defined(__AVR_ATmega32U4__)
+  if (pin >= 18) pin -= 18;
+#endif
+  setupADC(analogPinToChannel(pin));
   startADC();
 }
 
@@ -119,8 +141,6 @@ void ACS712_snapshotAndClear(uint16_t *sum, uint16_t *count)
 
 void ACS712_setLastADC(uint16_t v)
 {
-  static int32_t filteredADC = 0; // Use 32-bit to prevent overflow during math
-
   // To filter: (CurrentValue * 7 + NewValue) / 8
   filteredADC = (filteredADC - (filteredADC >> 3)) + (v >> 3);
 
@@ -224,6 +244,14 @@ void ACS712_setGains_q8(int16_t kp_q8, int16_t ki_q8, int16_t kd_q8)
 void ACS712_calibrateZero()
 {
   zeroADC = lastADC;
+  filteredADC = (int32_t)zeroADC;
+  targetADC = zeroADC; // Align target with new zero so PID starts with zero error
+  calibrated = true;
+}
+
+bool ACS712_isCalibrated()
+{
+  return calibrated;
 }
 
 // ===== Debug Report Function =====

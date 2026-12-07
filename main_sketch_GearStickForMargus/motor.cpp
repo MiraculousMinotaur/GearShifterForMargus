@@ -14,7 +14,11 @@ void Motor_init(void)
   pinMode(MOTOR_PIN_A, OUTPUT);
   pinMode(MOTOR_PIN_B, OUTPUT);
   pinMode(MOTOR_PIN_ENABLE, OUTPUT);
-  digitalWrite(MOTOR_PIN_ENABLE, HIGH);
+  // Start with H-bridge DISABLED to prevent motor glitches during timer setup
+  digitalWrite(MOTOR_PIN_ENABLE, LOW);
+  // Ensure PWM outputs are zero before configuring compare-output mode
+  OCR1A = 0;
+  OCR1B = 0;
   cli();
    // Clear Timer/Counter Control Register A & B
   TCCR1A = 0;
@@ -30,6 +34,8 @@ void Motor_init(void)
   TCCR1A |= (1 << COM1A1) | (0 << COM1A0);
   TCCR1A |= (1 << COM1B1) | (0 << COM1B0);
   ICR1 = PWM_TIMER_MAX; //~21Khz
+  // Now safe to enable the H-bridge — OCR1A/B are 0 so no motor drive
+  digitalWrite(MOTOR_PIN_ENABLE, HIGH);
   sei();
 }
 
