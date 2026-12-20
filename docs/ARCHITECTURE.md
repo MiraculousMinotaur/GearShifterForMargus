@@ -143,7 +143,7 @@ When `#define DEBUG 1` is enabled in `Config.h`:
 
 ## 7. USB HID PID & Cross-Platform FFB Compatibility
 
-The firmware implements the USB HID Physical Interface Device (PID) report descriptor through `ArduinoJoystickWithFFBLibrary` (`v1.1.0`, `add/linux` branch).
+The firmware implements the USB HID Physical Interface Device (PID) report descriptor through `ArduinoJoystickWithFFBLibrary` (`v1.2.0`, `remove/float` branch).
 
 > [!NOTE]
 > **Cross-Platform FFB Support:**
