@@ -8,7 +8,7 @@ This document describes the internal software architecture, real-time control lo
 
 The firmware is designed around a **dual-rate execution model**:
 1. **A strict 1 kHz Hardware Timer ISR** dedicated to time-critical motor current control, encoder decoding, and ADC sample averaging.
-2. **A cooperative 3 ms Idle Loop** dedicated to USB HID communication, DirectInput FFB floating-point math, and non-blocking I2C bus arbitration.
+2. **A cooperative 3 ms Idle Loop** dedicated to USB HID communication, DirectInput FFB integer/fixed-point math, and non-blocking I2C bus arbitration.
 
 ```mermaid
 flowchart TD
@@ -60,7 +60,7 @@ The ATmega32U4 has a single 8-bit core running at 16 MHz. To deliver high-fideli
 - Runs when the 1 kHz ISR decrements `SchedulerTimer` by 3 counts (`WATCHDOG_TIMER - SLOW_SCHEDULER_TIMER`).
 - **Responsibilities:**
   - Receives DirectInput FFB packets (`Joystick.getUSBPID()`).
-  - Executes DirectInput floating-point math for complex force effects (Constant, Ramp, Friction, Damper, Inertia, Spring) via `Handle_forces_Idle()`.
+  - Executes DirectInput integer/fixed-point math for complex force effects (Constant, Ramp, Friction, Damper, Inertia, Spring) via `Handle_forces_Idle()`.
   - Dispatches composite joystick USB reports (`Joystick.sendState()`).
   - Arbitrates I2C traffic between pedal ADC sampling and gear shifter GPIO polling.
 
@@ -143,7 +143,7 @@ When `#define DEBUG 1` is enabled in `Config.h`:
 
 ## 7. USB HID PID & Cross-Platform FFB Compatibility
 
-The firmware implements the USB HID Physical Interface Device (PID) report descriptor through `ArduinoJoystickWithFFBLibrary` (`v1.1.0`, `add/linux` branch).
+The firmware implements the USB HID Physical Interface Device (PID) report descriptor through `ArduinoJoystickWithFFBLibrary` (`v1.2.0`, `remove/float` branch).
 
 > [!NOTE]
 > **Cross-Platform FFB Support:**

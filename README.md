@@ -141,7 +141,7 @@ arduino-cli upload -p /dev/ttyACM0 --fqbn arduino:avr:leonardo main_sketch_GearS
 All modular subsystems and feature flags are centralized in [`main_sketch_GearStickForMargus/Config.h`](main_sketch_GearStickForMargus/Config.h):
 
 ```c
-#define FIRMWARE_VERSION "1.1.0"
+#define FIRMWARE_VERSION "1.2.0"
 
 // Subsystem enable flags
 #define DEBUG 0    // Set to 1 to enable serial CSV telemetry (500ms broadcast)
@@ -167,6 +167,10 @@ For comprehensive technical explanations and walkthroughs, refer to the document
 ---
 
 ## Release Notes
+
+### Version 1.2.0
+- **Float-Free FFB Calculations:** Updated `ArduinoJoystickWithFFBLibrary` (`v1.2.0`, `remove/float` branch) to use table-free Q14 fixed-point math instead of floating-point and `<math.h>` trigonometry, freeing ~1.5 KB of Flash on ATmega32U4.
+- **Dead-Code Cleanup:** Removed unused `FixedPoint.h` and its stale includes.
 
 ### Version 1.1.0
 - **Linux Force Feedback Support:** Replaced the vendored `ArduinoJoystickWithFFBLibrary` copy with a git submodule tracking `add/linux` (`v1.1.0`), adding USB HID PID `StartDelay` support for the Linux kernel `hid-pidff` driver alongside Windows DirectInput.
