@@ -3,7 +3,6 @@
 #include "Wheel.h"
 #include "Utils.h"
 #include <avr/io.h>
-#include "FixedPoint.h"
 
 int16_t lastPWMTarget = 0; // last PWM value sent to motor
 volatile int16_t targetDuty = 0;  // Set by PID

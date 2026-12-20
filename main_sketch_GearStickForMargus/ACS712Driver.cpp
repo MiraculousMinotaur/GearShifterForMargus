@@ -3,7 +3,6 @@
 #include "Config.h"
 #include "Utils.h"
 #include "motor.h"
-#include "FixedPoint.h"
 #include "DebugManager.h"
 
 // Configurable parameters (raw ADC units, no conversion)

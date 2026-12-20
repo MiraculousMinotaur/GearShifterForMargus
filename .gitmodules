@@ -10,4 +10,4 @@
 [submodule "lib/ArduinoJoystickWithFFBLibrary"]
 	path = lib/ArduinoJoystickWithFFBLibrary
 	url = https://github.com/MiraculousMinotaur/ArduinoJoystickWithFFBLibrary.git
-	branch = add/linux
+	branch = remove/float

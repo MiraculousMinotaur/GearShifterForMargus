@@ -99,7 +99,7 @@ void loop()
   {
     SchedulerTimer = WATCHDOG_TIMER;
     Joystick.getUSBPID(); // Regularly check for USB PID data to update FFB effects; runs every scheduler cycle (1ms)
-    Handle_forces_Idle(); // Long flaot based effect calculations
+    Handle_forces_Idle(); // Integer/fixed-point FFB effect calculations
     Joystick.sendState(); // Send the current joystick state to the host computer; must be called regularly to ensure timely updates
     static bool readGears = false;
     if(readGears) // If previous Loop started the conversion Read Gears first, give ADS time to complete conversion. 

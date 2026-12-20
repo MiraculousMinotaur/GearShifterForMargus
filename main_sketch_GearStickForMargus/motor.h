@@ -2,7 +2,6 @@
 #define MOTOR_H
 
 #include <Arduino.h>
-#include "FixedPoint.h"
 
 // Motor Pins
 #define MOTOR_PIN_A 9
