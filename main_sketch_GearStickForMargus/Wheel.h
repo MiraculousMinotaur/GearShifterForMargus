@@ -16,8 +16,14 @@
 #define ENCODER_PIN_A 0  // INT2 hardware interrupt
 #define ENCODER_PIN_B 1  // INT3 hardware interrupt
 // Encoder Limits
+#define ENCODER_TICKS_PER_TURN 2400
 #define ENCODER_MIN_VALUE -3600 // One Full rotation is 2400
 #define ENCODER_MAX_VALUE 3600
+// Hard cap at +-10 turns (double 5-turn / 1800-deg spin) to prevent int16_t overflow
+#define ENCODER_POSITION_LIMIT (ENCODER_TICKS_PER_TURN * 10)
+#if (ENCODER_POSITION_LIMIT > 32767) || (ENCODER_MAX_VALUE > ENCODER_POSITION_LIMIT) || (ENCODER_MIN_VALUE < -ENCODER_POSITION_LIMIT)
+#error "Encoder limits exceed int16_t ENCODER_POSITION_LIMIT"
+#endif
 
 // Expose position for diagnostics
 extern volatile int16_t currentPosition;

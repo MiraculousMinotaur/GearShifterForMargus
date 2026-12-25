@@ -26,10 +26,15 @@ inline void tick(void)
 
   // 3. Direction logic: (NewPhaseA ^ OldPhaseB)
   // This is the fastest robust way to determine CW vs CCW
+  int16_t pos = currentPosition;
   if (a ^ (lastState & 1)) {
-    currentPosition++;
+    if (pos < ENCODER_POSITION_LIMIT) {
+      currentPosition = pos + 1;
+    }
   } else {
-    currentPosition--;
+    if (pos > -ENCODER_POSITION_LIMIT) {
+      currentPosition = pos - 1;
+    }
   }
   
   lastState = s;
