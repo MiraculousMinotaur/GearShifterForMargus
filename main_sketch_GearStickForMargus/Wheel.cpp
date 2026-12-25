@@ -26,15 +26,10 @@ inline void tick(void)
 
   // 3. Direction logic: (NewPhaseA ^ OldPhaseB)
   // This is the fastest robust way to determine CW vs CCW
-  int16_t pos = currentPosition;
   if (a ^ (lastState & 1)) {
-    if (pos < ENCODER_POSITION_LIMIT) {
-      currentPosition = pos + 1;
-    }
+    currentPosition++;
   } else {
-    if (pos > -ENCODER_POSITION_LIMIT) {
-      currentPosition = pos - 1;
-    }
+    currentPosition--;
   }
   
   lastState = s;
@@ -140,7 +135,18 @@ void Wheel_begin(void)
 
 int16_t Get_CurrentPosition(void)
 {
-  return currentPosition;
+  uint8_t oldSREG = SREG;
+  cli();
+  int16_t pos = currentPosition;
+  if (pos > ENCODER_POSITION_LIMIT) {
+    pos = ENCODER_POSITION_LIMIT;
+    currentPosition = pos;
+  } else if (pos < -ENCODER_POSITION_LIMIT) {
+    pos = -ENCODER_POSITION_LIMIT;
+    currentPosition = pos;
+  }
+  SREG = oldSREG;
+  return pos;
 }
 
 void Handle_forces_Idle(void)

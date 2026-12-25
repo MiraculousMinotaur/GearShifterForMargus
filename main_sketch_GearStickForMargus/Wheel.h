@@ -41,6 +41,7 @@ void Handle_forces_Idle(void);
 void Wheel_begin();
 void Wheel_update(int16_t wheelValue);
 
+// Atomically read and clamp currentPosition to +-ENCODER_POSITION_LIMIT.
 int16_t Get_CurrentPosition(void);
 
 // Wheel computes target forces but does not directly control motor.
