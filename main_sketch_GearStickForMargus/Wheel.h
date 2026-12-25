@@ -21,7 +21,7 @@
 #define ENCODER_MAX_VALUE 3600
 // Hard cap at +-10 turns (double 5-turn / 1800-deg spin) to prevent int16_t overflow
 #define ENCODER_POSITION_LIMIT (ENCODER_TICKS_PER_TURN * 10)
-#if (ENCODER_POSITION_LIMIT > 32767) || (ENCODER_MAX_VALUE > ENCODER_POSITION_LIMIT) || (ENCODER_MIN_VALUE < -ENCODER_POSITION_LIMIT)
+#if (ENCODER_POSITION_LIMIT > 30000) || (ENCODER_MAX_VALUE > ENCODER_POSITION_LIMIT) || (ENCODER_MIN_VALUE < -ENCODER_POSITION_LIMIT)
 #error "Encoder limits exceed int16_t ENCODER_POSITION_LIMIT"
 #endif
 
@@ -41,7 +41,7 @@ void Handle_forces_Idle(void);
 void Wheel_begin();
 void Wheel_update(int16_t wheelValue);
 
-// Atomically read and clamp currentPosition to +-ENCODER_POSITION_LIMIT.
+// Non-atomic read and clamp to +-ENCODER_POSITION_LIMIT: caller must keep interrupts disabled (e.g. top of TIMER3_COMPA_vect before sei()).
 int16_t Get_CurrentPosition(void);
 
 // Wheel computes target forces but does not directly control motor.

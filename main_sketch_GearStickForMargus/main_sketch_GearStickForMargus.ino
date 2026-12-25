@@ -80,7 +80,7 @@ ISR(TIMER3_COMPA_vect){
   SchedulerTimer--;
   uint16_t currentSum = 0;
   uint16_t currentCount = 0;
-  // ACS712_snapshotAndClear is non-atomic by design; perform snapshot inside this interrupt-disabled section
+  // ACS712_snapshotAndClear and Get_CurrentPosition are non-atomic by design; perform snapshot and clamp inside this interrupt-disabled section
   ACS712_snapshotAndClear(&currentSum, &currentCount);
   int16_t wheelValue = Get_CurrentPosition();
   sei();

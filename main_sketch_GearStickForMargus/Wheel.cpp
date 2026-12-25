@@ -133,10 +133,9 @@ void Wheel_begin(void)
 #endif
 }
 
+// Non-atomic by design: called at the top of TIMER3_COMPA_vect before sei(), where INT2/INT3 are already disabled.
 int16_t Get_CurrentPosition(void)
 {
-  uint8_t oldSREG = SREG;
-  cli();
   int16_t pos = currentPosition;
   if (pos > ENCODER_POSITION_LIMIT) {
     pos = ENCODER_POSITION_LIMIT;
@@ -145,7 +144,6 @@ int16_t Get_CurrentPosition(void)
     pos = -ENCODER_POSITION_LIMIT;
     currentPosition = pos;
   }
-  SREG = oldSREG;
   return pos;
 }
 
