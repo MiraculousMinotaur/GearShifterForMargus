@@ -28,7 +28,7 @@ static volatile uint16_t adcCount = 0;
 static int16_t Kp_q8 = DEFAULT_KP_Q8;
 static int16_t Ki_q8 = DEFAULT_KI_Q8;
 static int16_t Kd_q8 = DEFAULT_KD_Q8;
-static int32_t integrator_q = 0;
+static int16_t integrator_q = 0;
 static int16_t lastError_i = 0;
 static uint16_t targetADC = 0;  // target raw ADC value
 static bool enabled = false;
@@ -38,7 +38,7 @@ static bool calibrated = false;
 static uint16_t lastADC = 0;
 static int16_t lastDuty = 0; // last PWM duty cycle sent to motor
 
-static int32_t filteredADC = 0; // Use 32-bit to prevent overflow during math
+static uint16_t filteredADC = 0;
 
 void ACS712_begin()
 {
@@ -50,7 +50,7 @@ void ACS712_begin()
 
   // Take a clean multi-sample average using standard blocking ADC reads
   // while the scheduler, PWM and interrupts are not yet active.
-  uint32_t sum = 0;
+  uint16_t sum = 0;
   const uint8_t CAL_SAMPLES = 64;
   for (uint8_t i = 0; i < CAL_SAMPLES; i++) {
     sum += analogRead(ACS712_PIN_SENSE);
@@ -58,7 +58,7 @@ void ACS712_begin()
   }
   zeroADC = sum / CAL_SAMPLES;
   lastADC = zeroADC;
-  filteredADC = (int32_t)zeroADC; // Seed filter directly with true zero
+  filteredADC = zeroADC; // Seed filter directly with true zero
   targetADC = zeroADC;
   calibrated = true;
 
@@ -143,7 +143,7 @@ void ACS712_setLastADC(uint16_t v)
   // To filter: (CurrentValue * 7 + NewValue) / 8
   filteredADC = (filteredADC - (filteredADC >> 3)) + (v >> 3);
 
-  lastADC = (int16_t)filteredADC;
+  lastADC = filteredADC;
 }
 
 void ACS712_update()
@@ -177,15 +177,15 @@ void ACS712_update()
   }
 
   // Integrator (per-control-tick interpretation)
-  integrator_q += (int32_t)error;
+  integrator_q += error;
   // anti-windup: clamp integrator to reasonable range
-  int32_t integLimit = (int32_t)MAX_ADC_DELTA * 10;
+  int16_t integLimit = MAX_ADC_DELTA * 10;
   if (integrator_q > integLimit) integrator_q = integLimit;
   if (integrator_q < -integLimit) integrator_q = -integLimit;
 
   // Compute control output in Q8 domain: u_q8 = Kp_q8*error + (Ki_q8*integrator)>>8 - (Kd_q8*(error-lastError))>>8
   int32_t termP = (int32_t)Kp_q8 * (int32_t)error; // Q8 * int -> Q8*int
-  int32_t termI = ((int32_t)Ki_q8 * integrator_q) >> 8; // bring back to Q8
+  int32_t termI = ((int32_t)Ki_q8 * (int32_t)integrator_q) >> 8; // bring back to Q8
   int32_t termD = 0;
   int32_t derror = (int32_t)error - (int32_t)lastError_i;
   termD = ((int32_t)Kd_q8 * derror) >> 8;
@@ -243,7 +243,7 @@ void ACS712_setGains_q8(int16_t kp_q8, int16_t ki_q8, int16_t kd_q8)
 void ACS712_calibrateZero()
 {
   zeroADC = lastADC;
-  filteredADC = (int32_t)zeroADC;
+  filteredADC = zeroADC;
   targetADC = zeroADC; // Align target with new zero so PID starts with zero error
   calibrated = true;
 }

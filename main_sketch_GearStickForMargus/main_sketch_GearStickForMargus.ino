@@ -82,7 +82,7 @@ ISR(TIMER3_COMPA_vect){
   uint16_t currentCount = 0;
   // ACS712_snapshotAndClear is non-atomic by design; perform snapshot inside this interrupt-disabled section
   ACS712_snapshotAndClear(&currentSum, &currentCount);
-  int32_t wheelValue = Get_CurrentPosition();
+  int16_t wheelValue = Get_CurrentPosition();
   sei();
   // Apply averaged ADC value if samples were collected
   if (currentCount > 0){

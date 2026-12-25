@@ -6,7 +6,7 @@
 // ===== Debug Telemetry Buffer =====
 // Holds sensor data collected from all modules for CSV output
 struct DebugTelemetry_t {
-  int32_t wheel_position;           // Encoder position
+  int16_t wheel_position;           // Encoder position
   uint16_t acs_raw_adc;             // Raw ADC reading (0-1023)
   int16_t acs_delta;                // Delta from zero (signed)
   uint16_t acs_target;              // Target ADC value

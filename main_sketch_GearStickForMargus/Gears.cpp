@@ -3,14 +3,15 @@
 
 #if GEARS
 
+#include <avr/pgmspace.h>
 #include "DebugManager.h"
 
 // MCP23017 instance (using I2C)
 Adafruit_MCP23X17 mcp;
 
-const uint8_t SixWayPins[] = {SIX_WAY_PIN_1, SIX_WAY_PIN_2, SIX_WAY_PIN_3, SIX_WAY_PIN_4, SIX_WAY_PIN_5, SIX_WAY_PIN_6};
-const uint8_t ModePins[] = {MODE_PIN_1, MODE_PIN_2};
-const uint8_t ImpulsePins[] = {LOWER_IMPULSE_PIN, HIGHER_IMPULSE_PIN};
+const uint8_t SixWayPins[] PROGMEM = {SIX_WAY_PIN_1, SIX_WAY_PIN_2, SIX_WAY_PIN_3, SIX_WAY_PIN_4, SIX_WAY_PIN_5, SIX_WAY_PIN_6};
+const uint8_t ModePins[] PROGMEM = {MODE_PIN_1, MODE_PIN_2};
+const uint8_t ImpulsePins[] PROGMEM = {LOWER_IMPULSE_PIN, HIGHER_IMPULSE_PIN};
 
 // history
 static uint8_t prevImpulseState = 0;
@@ -36,7 +37,7 @@ static void handleGear(bool &currentlyActive, uint8_t &prevState, const uint8_t 
   currentlyActive = false;
   for (int8_t i = (int8_t)pinCount - 1; i >= 0; --i)
   {
-    if (!readPinFromMask(gpioMask, pins[i]))  // active low (bit = 0 means active)
+    if (!readPinFromMask(gpioMask, pgm_read_byte(&pins[i])))  // active low (bit = 0 means active)
     {
       currentlyActive = true;
       uint8_t gearIndex = i + 1;  // 1-based internal state
@@ -46,7 +47,7 @@ static void handleGear(bool &currentlyActive, uint8_t &prevState, const uint8_t 
         Joystick.pressButton((uint8_t)firstButton + i);
         prevState = gearIndex;
       }
-      else if (prevState != gearIndex && readPinFromMask(gpioMask, pins[prevState - 1]))
+      else if (prevState != gearIndex && readPinFromMask(gpioMask, pgm_read_byte(&pins[prevState - 1])))
       {
         // Neutral not detected during gear change: mark inactive
         currentlyActive = false;

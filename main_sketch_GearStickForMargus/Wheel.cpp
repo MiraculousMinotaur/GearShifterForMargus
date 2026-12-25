@@ -6,7 +6,7 @@
 
 #if WHEEL
 
-volatile int32_t currentPosition = 0;
+volatile int16_t currentPosition = 0;
 volatile uint8_t lastState = 0; // Last encoder state (2 bits: [A][B])
 
 
@@ -49,11 +49,11 @@ ISR(INT3_vect)
 }
 
 #if FFB
-int32_t forces[2]={0};
-Gains gains[2];
-EffectParams effectparams[2];
+int32_t forces[MAX_FFB_AXIS_COUNT]={0};
+Gains gains[MAX_FFB_AXIS_COUNT];
+EffectParams effectparams[MAX_FFB_AXIS_COUNT];
 
-int16_t Wheel_computeTargetForce(int32_t wheelPosition)
+int16_t Wheel_computeTargetForce(int16_t wheelPosition)
 {
   int32_t totalForce = 0;
   int16_t ffbForce = (int16_t)forces[0];
@@ -79,7 +79,7 @@ int16_t Wheel_computeTargetForce(int32_t wheelPosition)
   // even while hitting the limit.
   if (wheelPosition > ENCODER_MAX_VALUE)
   {
-    int32_t dist = wheelPosition - ENCODER_MAX_VALUE;
+    int32_t dist = (int32_t)wheelPosition - ENCODER_MAX_VALUE;
     // Simple proportional spring: F = k * x
     int32_t stopForce = (dist * (int32_t)MAX_ENDPOINT_FORCES) / ENDSTOP_WIDTH_TICKS;
     // Ensure it pushes back hard enough to be felt
@@ -89,7 +89,7 @@ int16_t Wheel_computeTargetForce(int32_t wheelPosition)
   }
   else if (wheelPosition < ENCODER_MIN_VALUE)
   {
-    int32_t dist = wheelPosition - ENCODER_MIN_VALUE;
+    int32_t dist = (int32_t)wheelPosition - ENCODER_MIN_VALUE;
     int32_t stopForce = (dist * (int32_t)MAX_ENDPOINT_FORCES) / ENDSTOP_WIDTH_TICKS;
     
     if (stopForce > (MAX_ENDPOINT_FORCES / 10)) stopForce = -(MAX_ENDPOINT_FORCES / 10);
@@ -124,14 +124,16 @@ void Wheel_begin(void)
 
   effectparams[0].springMaxPosition = ENCODER_MAX_VALUE;
   effectparams[0].springPosition = currentPosition;
+#if MAX_FFB_AXIS_COUNT > 1
   effectparams[1].springMaxPosition = 255;
   effectparams[1].springPosition = 0;
+#endif
 
   Joystick.setGains(gains);
 #endif
 }
 
-volatile int32_t Get_CurrentPosition(void)
+int16_t Get_CurrentPosition(void)
 {
   return currentPosition;
 }
@@ -142,12 +144,12 @@ void Handle_forces_Idle(void)
   Joystick.getForce(forces);
 }
 
-void Wheel_update(int32_t wheelValue)
+void Wheel_update(int16_t wheelValue)
 {
-  int32_t wheelOutput = limitVal(wheelValue, (int32_t)ENCODER_MIN_VALUE, (int32_t)ENCODER_MAX_VALUE);
-  Joystick.setXAxis((int)wheelOutput);
+  int16_t wheelOutput = limitVal(wheelValue, (int16_t)ENCODER_MIN_VALUE, (int16_t)ENCODER_MAX_VALUE);
+  Joystick.setXAxis(wheelOutput);
 #if FFB
-  effectparams[0].springPosition = (int)wheelOutput;
+  effectparams[0].springPosition = wheelOutput;
   // Compute target force (respects endpoints and FFB)
   int16_t targetForce = Wheel_computeTargetForce(wheelValue);
   

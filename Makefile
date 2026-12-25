@@ -8,6 +8,9 @@ LIB_DIR     := lib
 BUILD_DIR   := build
 PORT        ?= /dev/ttyACM0
 BAUD        ?= 115200
+# Memory-optimization build flags applied uniformly to sketch and libraries.
+# Optional: append -DMAX_EFFECTS=8 after checking peak simultaneous effect count in your sims.
+EXTRA_FLAGS ?= -DMAX_FFB_AXIS_COUNT=1 -DFFB_ENABLE_DEFAULT_EFFECT=0 -DJOYSTICK_ENABLE_SIMULATION_AXES=0 -DJOYSTICK_ENABLE_HAT_SWITCHES=0
 
 # Detect available build tools in PATH
 ARDUINO_CLI := $(shell command -v arduino-cli 2>/dev/null)
@@ -49,7 +52,10 @@ endif
 build: submodules
 ifdef ARDUINO_CLI
 	@echo "==> Building with arduino-cli ($(FQBN))..."
-	$(ARDUINO_CLI) compile --build-path $(BUILD_DIR) $(SKETCH_DIR)
+	$(ARDUINO_CLI) compile --build-path $(BUILD_DIR) \
+		--build-property "compiler.cpp.extra_flags=$(EXTRA_FLAGS)" \
+		--build-property "compiler.c.extra_flags=$(EXTRA_FLAGS)" \
+		$(SKETCH_DIR)
 else
 	@echo "Error: 'arduino-cli' was not found in PATH."
 	@echo ""

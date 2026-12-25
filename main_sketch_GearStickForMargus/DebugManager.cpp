@@ -44,29 +44,29 @@ const DebugTelemetry_t* DebugManager_getTelemetry(void)
 static void outputCSVTelemetry(void)
 {
   // Format: WHEEL,<pos>,ACS,<raw>,<delta>,<target>,<duty>,<kp>,<ki>,<kd>,ACCEL,<val>,BRAKE,<val>,CLUTCH,<val>,MCP,<0b1010101010101010>
-  Serial.print("WHEEL,");
+  Serial.print(F("WHEEL,"));
   Serial.print(telemetryBuffer.wheel_position);
-  Serial.print(",ACS,");
+  Serial.print(F(",ACS,"));
   Serial.print((int)telemetryBuffer.acs_raw_adc);
-  Serial.print(",");
+  Serial.print(F(","));
   Serial.print(telemetryBuffer.acs_delta);
-  Serial.print(",");
+  Serial.print(F(","));
   Serial.print((int)telemetryBuffer.acs_target);
-  Serial.print(",");
+  Serial.print(F(","));
   Serial.print(telemetryBuffer.acs_current_duty);
-  Serial.print(",");
+  Serial.print(F(","));
   Serial.print(telemetryBuffer.acs_kp_q8);
-  Serial.print(",");
+  Serial.print(F(","));
   Serial.print(telemetryBuffer.acs_ki_q8);
-  Serial.print(",");
+  Serial.print(F(","));
   Serial.print(telemetryBuffer.acs_kd_q8);
-  Serial.print(",PEDALS,");
+  Serial.print(F(",PEDALS,"));
   Serial.print(telemetryBuffer.pedals_accel);
-  Serial.print(",");
+  Serial.print(F(","));
   Serial.print(telemetryBuffer.pedals_brake);
-  Serial.print(",");
+  Serial.print(F(","));
   Serial.print(telemetryBuffer.pedals_clutch);
-  Serial.print(",MCP,0x");
+  Serial.print(F(",MCP,0x"));
   Serial.print(telemetryBuffer.gears_gpio, BIN);
   Serial.println();
 }

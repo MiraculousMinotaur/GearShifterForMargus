@@ -20,7 +20,7 @@
 #define ENCODER_MAX_VALUE 3600
 
 // Expose position for diagnostics
-extern volatile int32_t currentPosition;
+extern volatile int16_t currentPosition;
 
 #if FFB
 #define MAX_FORCES 250 // Testing revealed Force MAX values is 250
@@ -33,9 +33,9 @@ void Handle_forces_Idle(void);
 #endif
 
 void Wheel_begin();
-void Wheel_update(int32_t wheelValue);
+void Wheel_update(int16_t wheelValue);
 
-volatile int32_t Get_CurrentPosition(void);
+int16_t Get_CurrentPosition(void);
 
 // Wheel computes target forces but does not directly control motor.
 // All motor control flows through ACS712 via ACS712_setTargetFromForce().
