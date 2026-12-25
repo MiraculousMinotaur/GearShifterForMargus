@@ -92,7 +92,7 @@ int16_t Wheel_computeTargetForce(int16_t wheelPosition)
     int32_t dist = (int32_t)wheelPosition - ENCODER_MIN_VALUE;
     int32_t stopForce = (dist * (int32_t)MAX_ENDPOINT_FORCES) / ENDSTOP_WIDTH_TICKS;
     
-    if (stopForce > (MAX_ENDPOINT_FORCES / 10)) stopForce = -(MAX_ENDPOINT_FORCES / 10);
+    if (stopForce > -(MAX_ENDPOINT_FORCES / 10)) stopForce = -(MAX_ENDPOINT_FORCES / 10);
     
     totalForce += stopForce; // Pushes back CW
   }
@@ -113,6 +113,8 @@ void Wheel_begin(void)
   EICRA &= ~((1 << ISC21) | (1 << ISC31)); // Clear bits for '0'
   EICRA |=  ((1 << ISC20) | (1 << ISC30)); // Set bits for '1'
   
+  int16_t initialPos = currentPosition;
+
   // Enable INT2 and INT3 in the External Interrupt Mask Register
   EIMSK |= (1 << INT2) | (1 << INT3);
   
@@ -123,7 +125,7 @@ void Wheel_begin(void)
   // Scheduler (Timer3 1ms tick) started from main setup
 
   effectparams[0].springMaxPosition = ENCODER_MAX_VALUE;
-  effectparams[0].springPosition = currentPosition;
+  effectparams[0].springPosition = initialPos;
 #if MAX_FFB_AXIS_COUNT > 1
   effectparams[1].springMaxPosition = 255;
   effectparams[1].springPosition = 0;
