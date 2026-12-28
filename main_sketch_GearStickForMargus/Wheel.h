@@ -16,11 +16,17 @@
 #define ENCODER_PIN_A 0  // INT2 hardware interrupt
 #define ENCODER_PIN_B 1  // INT3 hardware interrupt
 // Encoder Limits
+#define ENCODER_TICKS_PER_TURN 2400
 #define ENCODER_MIN_VALUE -3600 // One Full rotation is 2400
 #define ENCODER_MAX_VALUE 3600
+// Hard cap at +-10 turns (double 5-turn / 1800-deg spin) to prevent int16_t overflow
+#define ENCODER_POSITION_LIMIT (ENCODER_TICKS_PER_TURN * 10)
+#if (ENCODER_POSITION_LIMIT > 30000) || (ENCODER_MAX_VALUE > ENCODER_POSITION_LIMIT) || (ENCODER_MIN_VALUE < -ENCODER_POSITION_LIMIT)
+#error "Encoder limits exceed int16_t ENCODER_POSITION_LIMIT"
+#endif
 
 // Expose position for diagnostics
-extern volatile int32_t currentPosition;
+extern volatile int16_t currentPosition;
 
 #if FFB
 #define MAX_FORCES 250 // Testing revealed Force MAX values is 250
@@ -33,9 +39,10 @@ void Handle_forces_Idle(void);
 #endif
 
 void Wheel_begin();
-void Wheel_update(int32_t wheelValue);
+void Wheel_update(int16_t wheelValue);
 
-volatile int32_t Get_CurrentPosition(void);
+// Non-atomic read and clamp to +-ENCODER_POSITION_LIMIT: caller must keep interrupts disabled (e.g. top of TIMER3_COMPA_vect before sei()).
+int16_t Get_CurrentPosition(void);
 
 // Wheel computes target forces but does not directly control motor.
 // All motor control flows through ACS712 via ACS712_setTargetFromForce().

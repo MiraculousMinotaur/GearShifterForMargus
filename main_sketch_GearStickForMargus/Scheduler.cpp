@@ -3,8 +3,6 @@
 #include <avr/io.h>
 #include <avr/interrupt.h>
 
-volatile uint8_t scheduler_ms_flag = 0;
-
 void Scheduler_start(void)
 {
   cli();
