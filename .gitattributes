@@ -1,2 +1,4 @@
-# Ensure Makefile always uses LF line endings
+# Ensure Makefile and Linux test scripts always use LF line endings
 Makefile text eol=lf
+*.sh text eol=lf
+*.py text eol=lf

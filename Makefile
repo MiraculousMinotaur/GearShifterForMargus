@@ -12,7 +12,7 @@ BAUD        ?= 115200
 # Detect available build tools in PATH
 ARDUINO_CLI := $(shell command -v arduino-cli 2>/dev/null)
 
-.PHONY: all build compile upload monitor clean submodules setup help
+.PHONY: all build compile upload monitor clean submodules setup test-linux help
 
 all: build
 
@@ -25,6 +25,7 @@ help:
 	@echo "  make monitor      - Open serial monitor (PORT=$(PORT), BAUD=$(BAUD))"
 	@echo "  make submodules   - Initialize and recursively update git submodules"
 	@echo "  make setup        - Install Arduino AVR core (for arduino-cli)"
+	@echo "  make test-linux   - Run Linux build, upload, fftest, and serial verification"
 	@echo "  make clean        - Remove build artifacts"
 
 submodules:
@@ -75,3 +76,6 @@ endif
 
 clean:
 	rm -rf $(BUILD_DIR)
+
+test-linux:
+	./scripts/linux_ffb_test.sh

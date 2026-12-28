@@ -10,8 +10,11 @@
 // Telemetry buffer
 static DebugTelemetry_t telemetryBuffer = {0};
 
-// CSV output timing (in milliseconds)
-static const uint32_t CSV_OUTPUT_INTERVAL_MS = 500;  // Output CSV every 500ms
+// CSV output timing (in milliseconds; override via -DCSV_OUTPUT_INTERVAL_MS=...)
+#ifndef CSV_OUTPUT_INTERVAL_MS
+#define CSV_OUTPUT_INTERVAL_MS 500UL
+#endif
+static const uint32_t kCsvOutputIntervalMs = (uint32_t)(CSV_OUTPUT_INTERVAL_MS);
 static uint32_t lastCsvTime = 0;
 
 // ===== Module ReportDebug() function declarations =====
@@ -92,7 +95,7 @@ void DebugManager_update(void)
 
   // === Periodic CSV output ===
   uint32_t now = millis();
-  if ((now - lastCsvTime) >= CSV_OUTPUT_INTERVAL_MS) {
+  if ((now - lastCsvTime) >= kCsvOutputIntervalMs) {
     lastCsvTime = now;
     outputCSVTelemetry();
   }

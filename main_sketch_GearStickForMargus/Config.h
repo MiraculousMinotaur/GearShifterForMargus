@@ -4,7 +4,9 @@
 #define FIRMWARE_VERSION "1.1.0"
 
 // Feature flags -- centralized so .cpp/.h files can see the same values as the .ino
+#ifndef DEBUG
 #define DEBUG 0
+#endif
 #define PEDALS 1
 #define GEARS 1
 #define WHEEL 1
