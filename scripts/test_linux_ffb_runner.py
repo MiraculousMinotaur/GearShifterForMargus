@@ -94,6 +94,114 @@ class TestLinuxFfbRunner(unittest.TestCase):
         )
         self.assertEqual(no_motion.status, "FAIL")
 
+    def test_evaluate_effect_settle_past_endstops(self) -> None:
+        active = [
+            runner.TelemetrySample(1.0 + i * 0.04, "t", 3500 + i * 24, 520, 12, 580, 90, 600, 104, 208, 8500, 2000, 3000, "1111", 15)
+            for i in range(6)
+        ]
+        # Parked past +3600 with positive pushback active should WARN, not FAIL
+        settle_pos = [
+            runner.TelemetrySample(2.0 + i * 0.04, "t", 3620, 520, 10, 600, 80, 600, 104, 208, 8500, 2000, 3000, "1111", 15)
+            for i in range(4)
+        ]
+        res_pos = runner.evaluate_effect_run(
+            effect_id=1,
+            active_samples=active,
+            settle_samples=settle_pos,
+            abs_x_values=[3500, 3600],
+            zero_adc=513,
+            expect_motor_power=True,
+            fftest_rc=0,
+            fftest_out="Now Playing: Constant Force",
+        )
+        self.assertEqual(res_pos.status, "WARN")
+        self.assertIn("+endstop", res_pos.summary)
+
+        # Parked past -3600 with WRONG (positive) pushback target should FAIL
+        settle_neg_bad = [
+            runner.TelemetrySample(2.0 + i * 0.04, "t", -3620, 520, 10, 600, 80, 600, 104, 208, 8500, 2000, 3000, "1111", 15)
+            for i in range(4)
+        ]
+        res_neg_bad = runner.evaluate_effect_run(
+            effect_id=1,
+            active_samples=active,
+            settle_samples=settle_neg_bad,
+            abs_x_values=[3500, 3600],
+            zero_adc=513,
+            expect_motor_power=True,
+            fftest_rc=0,
+            fftest_out="Now Playing: Constant Force",
+        )
+        self.assertEqual(res_neg_bad.status, "FAIL")
+
+    def test_evaluate_effect_sine_spring_and_overcurrent(self) -> None:
+        settle_idle = [
+            runner.TelemetrySample(2.0 + i * 0.04, "t", 0, 513, 0, 513, 0, 600, 104, 208, 8500, 2000, 3000, "1111", 15)
+            for i in range(3)
+        ]
+        sine_active = [
+            runner.TelemetrySample(1.0 + i * 0.04, "t", i * 5, 515, 6, 513 + (40 if i % 2 == 0 else -40), 50 if i % 2 == 0 else -50, 600, 104, 208, 8500, 2000, 3000, "1111", 15)
+            for i in range(6)
+        ]
+        self.assertEqual(
+            runner.evaluate_effect_run(0, sine_active, settle_idle, [0, 25], 513, True, 0, "Now Playing").status,
+            "PASS",
+        )
+        spring_centered = [
+            runner.TelemetrySample(1.0 + i * 0.04, "t", 5, 513, 0, 513, 0, 600, 104, 208, 8500, 2000, 3000, "1111", 15)
+            for i in range(6)
+        ]
+        self.assertEqual(
+            runner.evaluate_effect_run(2, spring_centered, settle_idle, [5], 513, True, 0, "Now Playing").status,
+            "WARN",
+        )
+        overcurrent = [
+            runner.TelemetrySample(1.0 + i * 0.04, "t", i * 20, 820, 307, 700, 150, 600, 104, 208, 8500, 2000, 3000, "1111", 15)
+            for i in range(5)
+        ]
+        self.assertEqual(
+            runner.evaluate_effect_run(1, overcurrent, settle_idle, [0, 80], 513, True, 0, "Now Playing").status,
+            "FAIL",
+        )
+
+    def test_evaluate_endpoints_pass_warn_and_fail(self) -> None:
+        def mk(t: float, pos: int, target: int, duty: int, delta: int = 10) -> runner.TelemetrySample:
+            return runner.TelemetrySample(t, "t", pos, 513 + delta, delta, target, duty, 600, 104, 208, 8500, 2000, 3000, "1111", 15)
+
+        full_pass = [
+            mk(1.0, 0, 513, 0, 0),
+            mk(1.2, 3620, 613, 90, 15),
+            mk(1.4, -3605, 488, -30, -8),  # shallow negative sample captured
+            mk(1.6, -3630, 363, -110, -20),
+        ]
+        ok = runner.evaluate_endpoints_samples(full_pass, [-3600, 0, 3600], zero_adc=513, expect_motor_power=True)
+        self.assertEqual(ok.status, "PASS")
+        self.assertEqual(ok.metrics["neg_shallow_count"], 1)
+        self.assertEqual(ok.metrics["neg_shallow_max_target_offset"], -25)
+
+        only_pos = [mk(1.0, 0, 513, 0, 0), mk(1.2, 3620, 613, 90, 15)]
+        warn = runner.evaluate_endpoints_samples(only_pos, [0, 3600], zero_adc=513, expect_motor_power=True)
+        self.assertEqual(warn.status, "WARN")
+        self.assertIn("negative endstop", warn.summary)
+
+        unclamped = runner.evaluate_endpoints_samples(full_pass, [-3650, 0, 3620], zero_adc=513, expect_motor_power=True)
+        self.assertEqual(unclamped.status, "FAIL")
+        self.assertIn("clamping failed", unclamped.summary)
+
+        wrong_polarity = [
+            mk(1.0, 0, 513, 0, 0),
+            mk(1.2, 3620, 413, -90, -15),  # inverted on +endstop
+            mk(1.4, -3620, 363, -90, -15),
+        ]
+        bad_pol = runner.evaluate_endpoints_samples(wrong_polarity, [-3600, 0, 3600], zero_adc=513, expect_motor_power=True)
+        self.assertEqual(bad_pol.status, "FAIL")
+        self.assertIn("did not shift positive", bad_pol.summary)
+
+        oc = [mk(1.0, 3620, 613, 150, 305)]
+        bad_oc = runner.evaluate_endpoints_samples(oc, [3600], zero_adc=513, expect_motor_power=True)
+        self.assertEqual(bad_oc.status, "FAIL")
+        self.assertIn("overcurrent", bad_oc.summary)
+
     def test_write_reports(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             report_data = {

@@ -33,6 +33,10 @@ DEFAULT_SKETCH_DIR = "main_sketch_GearStickForMargus"
 DEFAULT_BUILD_DIR = "build"
 ACS_SHUTOFF_DELTA = 300
 SELFCENTER_DEADZONE = 20
+ENCODER_MIN_VALUE = -3600
+ENCODER_MAX_VALUE = 3600
+ENDSTOP_SHALLOW_TICKS = 9  # -3609..-3601 checks Wheel.cpp negative min-force clamp
+DEFAULT_ENDPOINTS_WINDOW_S = 12.0
 
 # fftest effect indices in linuxconsoleutils fftest.c
 FFTEST_EFFECTS: Dict[int, Dict[str, Any]] = {
@@ -915,16 +919,40 @@ def evaluate_effect_run(
     if stats["acs_delta_max_abs"] >= ACS_SHUTOFF_DELTA:
         failures.append(f"ACS overcurrent shutoff threshold reached (|delta|={stats['acs_delta_max_abs']} >= {ACS_SHUTOFF_DELTA})")
 
-    # Verify clean stop after fftest -1
+    # Verify clean stop after fftest -1 (accounting for active virtual endstops)
     if settle_stats.get("count", 0) == 0:
         warnings.append("no serial samples captured during post-effect settle window")
     else:
-        if settle_stats["acs_duty_max_abs"] != 0 and settle_samples[-1].acs_current_duty != 0:
-            failures.append(f"motor duty did not return to 0 after stopping effect (last={settle_samples[-1].acs_current_duty})")
-        if abs(settle_samples[-1].acs_target - zero_adc) > 2:
-            failures.append(
-                f"acs_target did not return to baseline zeroADC ({settle_samples[-1].acs_target} vs {zero_adc})"
-            )
+        last_settle = settle_samples[-1]
+        if last_settle.wheel_position > ENCODER_MAX_VALUE:
+            if last_settle.acs_target <= zero_adc:
+                failures.append(
+                    f"wheel settled past +endstop ({last_settle.wheel_position} > {ENCODER_MAX_VALUE}) "
+                    f"but acs_target did not apply positive pushback ({last_settle.acs_target} vs {zero_adc})"
+                )
+            else:
+                warnings.append(
+                    f"wheel settled past +endstop ({last_settle.wheel_position} > {ENCODER_MAX_VALUE}); "
+                    "virtual endstop restoring force active"
+                )
+        elif last_settle.wheel_position < ENCODER_MIN_VALUE:
+            if last_settle.acs_target >= zero_adc:
+                failures.append(
+                    f"wheel settled past -endstop ({last_settle.wheel_position} < {ENCODER_MIN_VALUE}) "
+                    f"but acs_target did not apply negative pushback ({last_settle.acs_target} vs {zero_adc})"
+                )
+            else:
+                warnings.append(
+                    f"wheel settled past -endstop ({last_settle.wheel_position} < {ENCODER_MIN_VALUE}); "
+                    "virtual endstop restoring force active"
+                )
+        else:
+            if settle_stats["acs_duty_max_abs"] != 0 and last_settle.acs_current_duty != 0:
+                failures.append(f"motor duty did not return to 0 after stopping effect (last={last_settle.acs_current_duty})")
+            if abs(last_settle.acs_target - zero_adc) > 2:
+                failures.append(
+                    f"acs_target did not return to baseline zeroADC ({last_settle.acs_target} vs {zero_adc})"
+                )
 
     if effect_id == 1:  # Constant Force
         if stats["acs_target_max_offset_from_zero"] < 20:
@@ -980,6 +1008,140 @@ def evaluate_effect_run(
         )
 
     return CheckResult(name=f"FFB Effect {effect_id}: {meta['name']}", status=status, summary=summary, metrics=metrics)
+
+
+def evaluate_endpoints_samples(
+    samples: List[TelemetrySample],
+    abs_x_values: List[int],
+    zero_adc: int,
+    expect_motor_power: bool,
+) -> CheckResult:
+    """Evaluate software virtual endstops (+/-3600) from idle serial telemetry and evdev ABS_X."""
+    if not samples:
+        return CheckResult(
+            name="Software Endpoints (+/-3600)",
+            status="FAIL",
+            summary="No serial telemetry samples captured during software endpoints window.",
+        )
+
+    pos_over = [s for s in samples if s.wheel_position > ENCODER_MAX_VALUE]
+    neg_over = [s for s in samples if s.wheel_position < ENCODER_MIN_VALUE]
+    neg_shallow = [
+        s for s in samples
+        if (ENCODER_MIN_VALUE - ENDSTOP_SHALLOW_TICKS) <= s.wheel_position < ENCODER_MIN_VALUE
+    ]
+    inside = [s for s in samples if ENCODER_MIN_VALUE <= s.wheel_position <= ENCODER_MAX_VALUE]
+
+    max_delta_abs = max(abs(s.acs_delta) for s in samples)
+    pos_min = min(s.wheel_position for s in samples)
+    pos_max = max(s.wheel_position for s in samples)
+    abs_x_min = min(abs_x_values) if abs_x_values else None
+    abs_x_max = max(abs_x_values) if abs_x_values else None
+
+    metrics: Dict[str, Any] = {
+        "sample_count": len(samples),
+        "wheel_min": pos_min,
+        "wheel_max": pos_max,
+        "inside_count": len(inside),
+        "pos_over_count": len(pos_over),
+        "neg_over_count": len(neg_over),
+        "neg_shallow_count": len(neg_shallow),
+        "neg_shallow_min_target_offset": min((s.acs_target - zero_adc for s in neg_shallow), default=None),
+        "neg_shallow_max_target_offset": max((s.acs_target - zero_adc for s in neg_shallow), default=None),
+        "pos_max_target_offset": max((s.acs_target - zero_adc for s in pos_over), default=None),
+        "neg_min_target_offset": min((s.acs_target - zero_adc for s in neg_over), default=None),
+        "pos_max_duty_abs": max((abs(s.acs_current_duty) for s in pos_over), default=0),
+        "neg_max_duty_abs": max((abs(s.acs_current_duty) for s in neg_over), default=0),
+        "acs_delta_max_abs": max_delta_abs,
+        "evdev_abs_x_min": abs_x_min,
+        "evdev_abs_x_max": abs_x_max,
+        "evdev_abs_x_samples": len(abs_x_values),
+    }
+
+    failures: List[str] = []
+    warnings: List[str] = []
+
+    if max_delta_abs >= ACS_SHUTOFF_DELTA:
+        failures.append(f"ACS overcurrent shutoff threshold reached (|delta|={max_delta_abs} >= {ACS_SHUTOFF_DELTA})")
+
+    if abs_x_max is not None and abs_x_max > ENCODER_MAX_VALUE:
+        failures.append(f"evdev ABS_X exceeded +{ENCODER_MAX_VALUE} (max={abs_x_max}); HID clamping failed")
+    if abs_x_min is not None and abs_x_min < ENCODER_MIN_VALUE:
+        failures.append(f"evdev ABS_X dropped below {ENCODER_MIN_VALUE} (min={abs_x_min}); HID clamping failed")
+
+    if inside:
+        inside_max_offset = max(abs(s.acs_target - zero_adc) for s in inside)
+        metrics["inside_max_target_offset"] = inside_max_offset
+        if inside_max_offset > 2:
+            warnings.append(
+                f"acs_target shifted by up to {inside_max_offset} ADC counts while inside [{ENCODER_MIN_VALUE}, {ENCODER_MAX_VALUE}]"
+            )
+
+    if not pos_over:
+        warnings.append(f"positive endstop (> {ENCODER_MAX_VALUE}) not reached (max={pos_max})")
+    else:
+        if max(s.acs_target - zero_adc for s in pos_over) <= 0:
+            failures.append(
+                f"wheel exceeded +{ENCODER_MAX_VALUE} (max={pos_max}) but acs_target did not shift positive"
+            )
+        if expect_motor_power and max(abs(s.acs_current_duty) for s in pos_over) == 0:
+            failures.append(f"wheel exceeded +{ENCODER_MAX_VALUE} but acs_current_duty remained 0")
+        if abs_x_max is not None and abs_x_max != ENCODER_MAX_VALUE:
+            warnings.append(f"wheel exceeded +{ENCODER_MAX_VALUE} but evdev ABS_X max was {abs_x_max}")
+
+    if not neg_over:
+        warnings.append(f"negative endstop (< {ENCODER_MIN_VALUE}) not reached (min={pos_min})")
+    else:
+        if min(s.acs_target - zero_adc for s in neg_over) >= 0:
+            failures.append(
+                f"wheel dropped below {ENCODER_MIN_VALUE} (min={pos_min}) but acs_target did not shift negative"
+            )
+        if expect_motor_power and max(abs(s.acs_current_duty) for s in neg_over) == 0:
+            failures.append(f"wheel dropped below {ENCODER_MIN_VALUE} but acs_current_duty remained 0")
+        if abs_x_min is not None and abs_x_min != ENCODER_MIN_VALUE:
+            warnings.append(f"wheel dropped below {ENCODER_MIN_VALUE} but evdev ABS_X min was {abs_x_min}")
+        if neg_shallow:
+            # Record for verifying Wheel.cpp:96 negative minimum-force clamp (-3609..-3601)
+            metrics["note"] = (
+                "Captured shallow negative endstop ticks (-3609..-3601); inspect "
+                "neg_shallow_max_target_offset to verify minimum-force clamp symmetry vs +3601..+3609."
+            )
+
+    if failures:
+        status = "FAIL"
+        summary = "; ".join(failures + warnings)
+    elif warnings:
+        status = "WARN"
+        summary = "; ".join(warnings)
+    else:
+        status = "PASS"
+        summary = (
+            f"wheel=[{pos_min}..{pos_max}], ABS_X=[{abs_x_min}..{abs_x_max}], "
+            f"+target_offset={metrics['pos_max_target_offset']}, "
+            f"-target_offset={metrics['neg_min_target_offset']}"
+        )
+
+    return CheckResult(name="Software Endpoints (+/-3600)", status=status, summary=summary, metrics=metrics)
+
+
+def run_interactive_endpoints_check(
+    serial_mon: SerialMonitor,
+    evdev_mon: EvdevMonitor,
+    zero_adc: int,
+    expect_motor_power: bool,
+    window_s: float = DEFAULT_ENDPOINTS_WINDOW_S,
+) -> CheckResult:
+    print("\n==> Interactive Software Endpoints Check (+/-3600 ticks)")
+    print(f"Rotate wheel past both +{ENCODER_MAX_VALUE} and {ENCODER_MIN_VALUE} ticks, then return near center.")
+    input(f"Press ENTER when ready to start a {window_s:.0f}-second capture window...")
+    t0 = time.monotonic()
+    print(f"Capturing endpoints for {window_s:.0f} seconds — test both soft limits now...")
+    time.sleep(window_s)
+    t1 = time.monotonic()
+
+    samples = serial_mon.snapshot_samples(t0, t1)
+    abs_x = evdev_mon.snapshot_abs(ABS_X, t0, t1)
+    return evaluate_endpoints_samples(samples, abs_x, zero_adc, expect_motor_power)
 
 
 def run_interactive_inputs_check(
@@ -1133,6 +1295,8 @@ def parse_args(argv: Optional[List[str]] = None) -> argparse.Namespace:
     parser.add_argument("--no-build", action="store_true", help="Skip arduino-cli compile")
     parser.add_argument("--no-upload", action="store_true", help="Skip arduino-cli upload")
     parser.add_argument("--no-motor-power", action="store_true", help="Do not fail if wheel encoder/current stay idle")
+    parser.add_argument("--with-endpoints", action="store_true", help="Run interactive software endpoints (+/-3600) verification")
+    parser.add_argument("--endpoints-window-s", type=float, default=DEFAULT_ENDPOINTS_WINDOW_S, help="Capture seconds for --with-endpoints (default: 12)")
     parser.add_argument("--with-inputs", action="store_true", help="Run interactive pedal & shifter verification")
     parser.add_argument("--fix-submodules", action="store_true", help="Sync and update submodules before checks")
     parser.add_argument("--yes", action="store_true", help="Skip physical wheel-motion safety prompt")
@@ -1461,6 +1625,17 @@ def main(argv: Optional[List[str]] = None) -> int:
             )
             checks.append(res)
             print(f"      -> {res.status}: {res.summary}")
+
+        if args.with_endpoints:
+            checks.append(
+                run_interactive_endpoints_check(
+                    serial_mon,
+                    evdev_mon,
+                    zero_adc=zero_adc,
+                    expect_motor_power=not args.no_motor_power,
+                    window_s=args.endpoints_window_s,
+                )
+            )
 
         if args.with_inputs:
             checks.append(run_interactive_inputs_check(serial_mon, evdev_mon))
